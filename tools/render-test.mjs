@@ -178,6 +178,46 @@ async function check(name, fn) {
 }
 
 // ---------------------------------------------------------------
+// 表格列对齐回归工具
+// ---------------------------------------------------------------
+/** 从一段 HTML 中取出所有 <table>…</table>（一页可能有多张表）。 */
+function extractTables(html) {
+  return String(html || '').match(/<table\b[\s\S]*?<\/table>/g) || [];
+}
+
+/**
+ * 断言表头 th 与首个数据行 td 的 num 标记序列逐列一致。
+ * N = 数字列（右对齐），- = 文本列（左对齐）；序列相同即代表上下列对齐。
+ * @param {string} html 单个表格（或含 thead/tbody 的片段）的 HTML
+ * @param {string} label 表格名称，用于失败信息
+ * @returns {string} 列数与 num 序列，供测试输出
+ */
+function assertNumColumnsAligned(html, label) {
+  const thead = String(html || '').match(/<thead>[\s\S]*?<\/thead>/);
+  const tbody = String(html || '').match(/<tbody>[\s\S]*?<\/tbody>/);
+  if (!thead) throw new Error(`${label}：缺少 <thead>`);
+  if (!tbody) throw new Error(`${label}：缺少 <tbody>`);
+  const headRow = thead[0].match(/<tr\b[\s\S]*?<\/tr>/);
+  if (!headRow) throw new Error(`${label}：表头缺少 <tr>`);
+  // 跳过「暂无数据」占位行（以 colspan 撑满），只校验真实数据行
+  const bodyRows = tbody[0].match(/<tr\b[\s\S]*?<\/tr>/g) || [];
+  const dataRow = bodyRows.find((r) => !/colspan=/.test(r));
+  if (!dataRow) throw new Error(`${label}：没有可校验的数据行`);
+  const ths = headRow[0].match(/<th\b[^>]*>/g) || [];
+  const tds = dataRow.match(/<td\b[^>]*>/g) || [];
+  if (!ths.length || ths.length !== tds.length) {
+    throw new Error(`${label}：列数不一致（表头 ${ths.length} / 数据 ${tds.length}）`);
+  }
+  const mark = (cellTag) => (/\bnum\b/.test(cellTag) ? 'N' : '-');
+  const headSeq = ths.map(mark).join('');
+  const dataSeq = tds.map(mark).join('');
+  if (headSeq !== dataSeq) {
+    throw new Error(`${label}：num 标记序列不一致（表头 ${headSeq} / 数据 ${dataSeq}）`);
+  }
+  return `${ths.length} 列 · ${headSeq}`;
+}
+
+// ---------------------------------------------------------------
 (async () => {
   const server = await startServer();
   const loginRes = await fetch(`${BASE}/api/login`, {
@@ -225,6 +265,15 @@ async function check(name, fn) {
     if (!html.includes('录取分数线') || !html.includes('专业分数线')) throw new Error('缺少录取分数线/专业分数线分区');
     if (!html.includes('score-tab-prov') || !html.includes('score-tab-spec')) throw new Error('缺少两个分区切换按钮');
     return `${html.length} 字符`;
+  });
+
+  await check('表头对齐：录取分数线 / 专业分数线数字列', () => {
+    const html = registry.get('#s-result')?.innerHTML || '';
+    const tables = extractTables(html);
+    if (tables.length < 2) throw new Error(`预期 2 张结果表，实际 ${tables.length}`);
+    const a = assertNumColumnsAligned(tables[0], '录取分数线表');
+    const b = assertNumColumnsAligned(tables[1], '专业分数线表');
+    return `${a} / ${b}`;
   });
 
 
@@ -313,6 +362,13 @@ async function check(name, fn) {
     return `${html.length} 字符，已展示新数据源`;
   });
 
+  await check('表头对齐：数据管理页三张统计表', () => {
+    const html = registry.get('#d-result')?.innerHTML || '';
+    const tables = extractTables(html);
+    if (tables.length < 3) throw new Error(`预期 3 张统计表，实际 ${tables.length}`);
+    return tables.map((t, i) => assertNumColumnsAligned(t, `数据管理表${i + 1}`)).join(' / ');
+  });
+
   await check('边界：不存在的院校', async () => {
     t.showCampus('这所学校不存在xyz');
     await sleep(1200);
@@ -370,6 +426,13 @@ async function check(name, fn) {
     const n = t.PLAN.slots.length;
     if (n < 20) throw new Error(`方案条数过少：${n}`);
     return `${n} 条，${html.length} 字符`;
+  });
+
+  await check('表头对齐：志愿方案概率列', () => {
+    const html = registry.get('#p-result')?.innerHTML || '';
+    const tables = extractTables(html);
+    if (!tables.length) throw new Error('未找到志愿方案表');
+    return assertNumColumnsAligned(tables[0], '志愿方案表');
   });
 
   await check('方案含冲稳保三档', () => {
@@ -552,10 +615,11 @@ async function check(name, fn) {
   await check('省控线方案 A：四列表头 / 10 行 / 20 格全有值', async () => {
     await t.LinesUI.render();
     const html = registry.get('#lines-content')?.innerHTML || '';
-    const ths = (html.match(/<th>/g) || []).length;
+    const ths = (html.match(/<th\b/g) || []).length;
     if (ths !== 4) throw new Error(`表头应为 4 列，实际 ${ths}`);
     for (const h of ['年份', '科类', '本科批', '专科批']) {
-      if (!html.includes(`<th>${h}</th>`)) throw new Error(`表头缺少 ${h}`);
+      // num 列的表头带 class="num"，用 >标题</th> 兼容匹配
+      if (!html.includes(`>${h}</th>`)) throw new Error(`表头缺少 ${h}`);
     }
     const trs = (html.match(/<tr>/g) || []).length - 1;
     if (trs !== 10) throw new Error(`方案 A 应为 10 行，实际 ${trs}`);
@@ -569,6 +633,14 @@ async function check(name, fn) {
     t.LinesUI.setFilter('all', '物理类');
     t.LinesUI.setFilter(2024, '历史类');
     return `${ths} 列 / ${trs} 行 / ${nums} 数值格`;
+  });
+
+  await check('表头对齐：省控线本科批 / 专科批', async () => {
+    await t.LinesUI.render();
+    const html = registry.get('#lines-content')?.innerHTML || '';
+    const tables = extractTables(html);
+    if (!tables.length) throw new Error('未找到省控线表');
+    return assertNumColumnsAligned(tables[0], '省控线表');
   });
 
   await check('v3 DOM 删除：index.html 无被删 token / 主控无空引用绑定', () => {
@@ -612,10 +684,19 @@ async function check(name, fn) {
     if (!el('rank-hit').innerHTML.includes('350991')) throw new Error('查位次结果未渲染');
     await t.RankUI.setFilter(2026, '历史类');
     html = el('rank-table-box').innerHTML || '';
-    if (!html.includes('暂无数据')) throw new Error('2026 历史类应显示暂无数据');
+    if (html.includes('暂无数据')) throw new Error('2026 历史类已补齐，不应显示暂无数据');
+    if (!html.includes('<b>671</b>')) throw new Error('2026 历史类应渲染官方最高分 671');
     const srcRank = fs.readFileSync(path.join(APP, 'web', 'rank-ui.js'), 'utf8');
     if (/https?:\/\/|quark|YI_FEN_YI_DANG/.test(srcRank)) throw new Error('rank-ui.js 含外链');
-    return '表格 + 查位次 + 无数据分支 + 零外链';
+    return '表格 + 查位次 + 2026历史已补齐 + 零外链';
+  });
+
+  await check('表头对齐：一分一档表本段人数 / 累计人数', async () => {
+    await t.RankUI.render();
+    const html = el('rank-table-box').innerHTML || '';
+    const tables = extractTables(html);
+    if (!tables.length) throw new Error('未找到一分一档表');
+    return assertNumColumnsAligned(tables[0], '一分一档表');
   });
 
   await check('v3 院校三级：列表 / 详情 / 四列结果表（无录取人数）', async () => {
@@ -633,14 +714,23 @@ async function check(name, fn) {
       if (!html.includes(label)) throw new Error(`二级缺少筛选项 ${label}`);
     }
     const result = registry.get('#college-result')?.innerHTML || '';
-    const ths = (result.match(/<th>/g) || []).length;
+    const ths = (result.match(/<th\b/g) || []).length;
     if (ths !== 4) throw new Error(`结果表应恰为 4 列，实际 ${ths}`);
     for (const h of ['专业', '最低分', '位次', '计划数']) {
-      if (!result.includes(`<th>${h}</th>`)) throw new Error(`结果表缺少列 ${h}`);
+      // num 列的表头带 class="num"，用 >标题</th> 兼容匹配
+      if (!result.includes(`>${h}</th>`)) throw new Error(`结果表缺少列 ${h}`);
     }
     if (result.includes('录取人数') || result.includes('admit')) throw new Error('结果表出现录取人数列/值');
     if (!result.includes('计划数来自招生计划库')) throw new Error('计划数未标明来源');
     return `${ths} 列 · 四列固定 · 无录取人数`;
+  });
+
+  await check('表头对齐：院校结果最低分 / 位次 / 计划数', async () => {
+    await t.CollegeUI.showDetail(208);
+    const html = registry.get('#college-result')?.innerHTML || '';
+    const tables = extractTables(html);
+    if (!tables.length) throw new Error('未找到院校结果表');
+    return assertNumColumnsAligned(tables[0], '院校结果表');
   });
 
   await check('未登录时历史/草稿不渲染数据', async () => {
@@ -730,6 +820,19 @@ async function check(name, fn) {
     return `${html.length} 字符 · 详情按钮 click 已派发：生成草稿并切页`;
   });
 
+  await check('表头对齐：历史列表条数 / 详情概率与最低分位次', async () => {
+    await t.HistoryUI.render();
+    const listHtml = registry.get('#history-result')?.innerHTML || '';
+    const listTables = extractTables(listHtml);
+    if (!listTables.length) throw new Error('未找到历史列表表');
+    const a = assertNumColumnsAligned(listTables[0], '历史列表表');
+    const detailHtml = registry.get('#history-detail')?.innerHTML || '';
+    const detailTables = extractTables(detailHtml);
+    if (!detailTables.length) throw new Error('未找到历史详情表');
+    const b = assertNumColumnsAligned(detailTables[0], '历史详情表');
+    return `${a} / ${b}`;
+  });
+
   await check('§3.2 草稿导入映射（不污染原快照）', () => {
     const before = JSON.stringify(histSlots);
     const rows = t.DraftUI.mapSlotsToDraftRows(histSlots);
@@ -752,6 +855,9 @@ async function check(name, fn) {
     await t.DraftUI.render();
     let html = registry.get('#drafts-result')?.innerHTML || '';
     if (!html.includes('历史导入草稿') || !html.includes('生成方案导入')) throw new Error('草稿列表未渲染');
+    const draftTables = extractTables(html);
+    if (!draftTables.length) throw new Error('草稿列表未生成表格');
+    assertNumColumnsAligned(draftTables[0], '草稿列表表');
     const saved = await t.DraftUI.saveDraft(created.id, { name: '改名草稿', rows: [rows[0]] });
     if (!saved || saved.name !== '改名草稿' || saved.rows.length !== 1) throw new Error('编辑保存失败');
     const ok = await t.DraftUI.deleteDraft(created.id);

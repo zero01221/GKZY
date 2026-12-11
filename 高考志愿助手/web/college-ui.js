@@ -216,7 +216,7 @@
           <span class="tag">计划数来自招生计划库（非实际录取数）</span>
         </div>
         <div class="tablewrap college-table" style="margin-top:10px"><table>
-          <thead><tr><th>专业</th><th>最低分</th><th>位次</th><th>计划数</th></tr></thead>
+          <thead><tr><th>专业</th><th class="num">最低分</th><th class="num">位次</th><th class="num">计划数</th></tr></thead>
           <tbody>${rows || '<tr><td colspan="4">暂无数据</td></tr>'}</tbody>
         </table></div>
         ${C.rowPage * C.size < (r.total || 0) ? '<div class="college-more"><button class="btn" id="college-row-more">加载更多</button></div>' : ''}

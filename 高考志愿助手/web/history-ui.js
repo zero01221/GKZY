@@ -56,7 +56,7 @@
       </div>
       <div class="card">
         ${STATE.list.length ? `<div class="tablewrap"><table>
-          <thead><tr><th>生成时间</th><th>省份 / 科类</th><th>分数 / 位次</th><th>条数</th><th>操作</th></tr></thead>
+          <thead><tr><th>生成时间</th><th>省份 / 科类</th><th>分数 / 位次</th><th class="num">条数</th><th>操作</th></tr></thead>
           <tbody>${rows}</tbody></table></div>`
           : hEmpty('🧾', '还没有历史记录，先到「志愿参考」生成一次方案吧')}
       </div>
@@ -101,7 +101,7 @@
         ${c.subjects ? `<div class="hint">选科 ${hEsc(String(c.subjects))}${c.major ? ' · 意向 ' + hEsc(c.major) : ''}</div>` : ''}
         <div class="tablewrap" style="margin-top:10px;max-height:620px;overflow-y:auto"><table>
           <thead><tr><th>序</th><th>档</th><th>院校</th><th>专业组 / 批次</th><th>专业</th>
-            <th>录取概率</th><th>最低分</th><th>最低位次</th><th>选科要求</th><th>推荐理由</th></tr></thead>
+            <th class="num">录取概率</th><th class="num">最低分</th><th class="num">最低位次</th><th>选科要求</th><th>推荐理由</th></tr></thead>
           <tbody>${rows || '<tr><td colspan="10">该记录没有方案行</td></tr>'}</tbody>
         </table></div>
       </div>`;

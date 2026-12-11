@@ -67,7 +67,7 @@
           <label>年份 <select id="lines-year">${yearOptions}</select></label>
         </div>
         <div class="tablewrap" style="margin-top:12px"><table>
-          <thead><tr><th>年份</th><th>科类</th><th>本科批</th><th>专科批</th></tr></thead>
+          <thead><tr><th>年份</th><th>科类</th><th class="num">本科批</th><th class="num">专科批</th></tr></thead>
           <tbody>${rows.join('') || '<tr><td colspan="4">暂无数据</td></tr>'}</tbody>
         </table></div>
       </div>`;

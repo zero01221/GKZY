@@ -1,0 +1,102 @@
+classDiagram
+    class OfficialToudangCSV {
+        +int 年份
+        +str 批次
+        +str 科类
+        +str 院校代号
+        +str 院校名称
+        +str 专业代号
+        +str 专业名称
+        +int 投档最低分
+    }
+    class OfficialYifenCSV {
+        +int 年份
+        +str 科类
+        +str 分数档次
+        +int 本段人数
+        +int 累计人数
+    }
+    class NormMapper {
+        +norm_school(s) str
+        +norm_major(s) str
+        +subject_to_c(subject, table, year) int
+        +batch_to_b(batch, year) int
+    }
+    class MatchKey {
+        +int y
+        +int c
+        +str school_name
+        +str major_name
+        +key() tuple
+    }
+    class DictPatch {
+        +patch_school(name) int
+        +patch_major(name) int
+    }
+    class ToudangImporter {
+        +load_staging(csv)
+        +match_existing(key) Row
+        +update_min_only(row, score)
+        +insert_new_row(key, score)
+        +align_multiset(key, scores)
+    }
+    class YifenImporter {
+        +parse_score(tier) int
+        +rebuild(y, c)
+        +apply_boundary_policy()
+        +audit_monotonic() bool
+    }
+    class HistoryCleaner {
+        +clear_six_tables()
+        +clear_quality_tables()
+        +scan_index_files()
+    }
+    class MetaRebuilder {
+        +rebuild_field_stats()
+        +rebuild_coverage_cell()
+        +update_manifests()
+        +run_analyze()
+    }
+    class Ledger {
+        +fingerprint CSV_sha
+        +already_applied() bool
+        +mark_applied()
+    }
+    class TransactionGuard {
+        +begin_immediate()
+        +commit()
+        +rollback()
+    }
+    class GaokaoDB {
+        +school_adm
+        +major_adm
+        +score_range
+        +plan_code
+        +plan_info
+        +school_code
+        +school
+        +dict
+        +quality_tables
+    }
+    class Backup {
+        +db_path
+        +gz_path
+        +verify_hash() bool
+        +restore()
+    }
+
+    OfficialToudangCSV ..> NormMapper : 读入侧归一化
+    OfficialYifenCSV ..> NormMapper : 科类映射
+    NormMapper --> MatchKey : 构造
+    MatchKey --> ToudangImporter : 匹配
+    DictPatch --> ToudangImporter : 补 sid/mid
+    ToudangImporter --> GaokaoDB : 只改 min + 新增行
+    YifenImporter --> GaokaoDB : 重建 score_range
+    HistoryCleaner --> GaokaoDB : 删 year<2023
+    MetaRebuilder --> GaokaoDB : ANALYZE
+    Ledger --> TransactionGuard : 幂等短路
+    TransactionGuard --> GaokaoDB : 单事务
+    Backup <.. TransactionGuard : 回滚兜底
+```
+
+Please note: this is a data-layer change; the class diagram models the **import pipeline modules and DB tables**, not new business classes.

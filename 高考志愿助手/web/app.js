@@ -276,7 +276,7 @@ function renderScoreResult(school, { prov, spec }, q) {
       ${prov.warning ? `<div class="hint" style="color:#b45309">⚠ ${esc(prov.warning)}</div>` : ''}
       ${provItems.length ? `<div class="tablewrap" style="margin-top:10px"><table>
         <thead><tr><th>年份</th><th>科类</th><th>批次</th><th>专业组</th><th>选科要求</th>
-        <th>最低分</th><th>最低位次</th><th>省控线</th><th>线差</th><th>收藏</th></tr></thead>
+        <th class="num">最低分</th><th class="num">最低位次</th><th class="num">省控线</th><th class="num">线差</th><th>收藏</th></tr></thead>
         <tbody>${provRows}</tbody></table></div>`
         : emptyBox('📭', '暂无该校在本省的投档线数据（可切换年份或省份再试）')}
     </div>
@@ -287,7 +287,7 @@ function renderScoreResult(school, { prov, spec }, q) {
       ${spec.warning ? `<div class="hint" style="color:#b45309">⚠ ${esc(spec.warning)}</div>` : ''}
       ${majorList.length ? `<div class="tablewrap" style="margin-top:10px"><table>
         <thead><tr><th>年份</th><th>专业</th><th>门类 / 专业类</th><th>选科要求</th>
-        <th>最低分</th><th>最低位次</th><th>省控线</th><th>备注</th><th>收藏</th></tr></thead>
+        <th class="num">最低分</th><th class="num">最低位次</th><th class="num">省控线</th><th>备注</th><th>收藏</th></tr></thead>
         <tbody>${specRows}</tbody></table></div>
         ${majorList.length >= 300 ? '<div class="hint">仅显示前 300 条</div>' : ''}`
         : emptyBox('📭', q.major ? `未找到包含「${esc(q.major)}」的专业记录` : '暂无专业分数线数据')}
@@ -537,14 +537,14 @@ function dataSourceCard(ds) {
   <div class="card">
     <h2 class="h2">各表记录数</h2>
     <div class="tablewrap" style="margin-top:10px"><table>
-      <thead><tr><th>表</th><th>行数</th><th>用途</th></tr></thead>
+      <thead><tr><th>表</th><th class="num">行数</th><th>用途</th></tr></thead>
       <tbody>${tbl}</tbody></table></div>
   </div>
 
   <div class="card">
     <h2 class="h2">逐年覆盖</h2>
     <div class="tablewrap" style="margin-top:10px;max-height:420px;overflow-y:auto"><table>
-      <thead><tr><th>年份</th><th>一分一段</th><th>院校投档线</th><th>专业录取分</th><th>招生计划</th><th>院校代码</th></tr></thead>
+      <thead><tr><th>年份</th><th class="num">一分一段</th><th class="num">院校投档线</th><th class="num">专业录取分</th><th class="num">招生计划</th><th class="num">院校代码</th></tr></thead>
       <tbody>${yearRows}</tbody></table></div>
     <div class="hint">不同省份、年份、表的覆盖并不一致，缺口按 ● / ◐ / — / ⓘ 四态如实标注；「年份范围」不代表每省每年每表都有数据。</div>
   </div>
@@ -570,7 +570,7 @@ function legacyCard(cov) {
       <button class="btn sm" id="d-auto">刷新</button>
     </div>
     ${years.length ? `<div class="tablewrap" style="margin-top:10px"><table>
-      <thead><tr><th>年份</th><th>已建省份</th><th>完整</th><th>记录数</th><th>覆盖度</th></tr></thead>
+      <thead><tr><th>年份</th><th>已建省份</th><th>完整</th><th class="num">记录数</th><th>覆盖度</th></tr></thead>
       <tbody>${years.map((y) => {
         const c = cov[y]; const pct = Math.round(c.provinces / 31 * 100);
         return `<tr><td><b>${y}</b></td><td>${c.provinces} / 31</td><td>${c.complete}</td>

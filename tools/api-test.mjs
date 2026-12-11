@@ -278,17 +278,18 @@ async function startServer() {
     head('F11b · v3 只读探索端点（一分一档 + 院校三级）');
     const yrs = await j('/api/score-range/years?provinceId=13');
     const yrMap = new Map((yrs.years || []).map((x) => [x.year, x.types]));
-    check('一分一档年份倒序且 2026 仅物理类',
-      yrs.ok && yrs.years.length >= 7
+    check('一分一档年份倒序且 2026 含物理+历史类',
+      yrs.ok && yrs.years.length >= 4
       && yrs.years.every((x, i, a) => i === 0 || a[i - 1].year > x.year)
-      && (yrMap.get(2026) || []).join(',') === '物理类',
+      && (yrMap.get(2026) || []).includes('物理类')
+      && (yrMap.get(2026) || []).includes('历史类'),
     JSON.stringify(yrMap.get(2026)));
-    check('2020–2025 含物理类/历史类且无 <NA>',
-      [2025, 2024, 2023, 2022, 2021, 2020].every((y) => {
+    check('2023–2026 含物理类/历史类且无 <NA>（历史年份已清理）',
+      [2026, 2025, 2024, 2023].every((y) => {
         const t = yrMap.get(y) || [];
         return t.includes('物理类') && t.includes('历史类') && !t.some((x) => x.includes('NA'));
       }),
-    [2025, 2024, 2023, 2022, 2021, 2020].map((y) => `${y}:${(yrMap.get(y) || []).join('/')}`).join(' '));
+    [2026, 2025, 2024, 2023].map((y) => `${y}:${(yrMap.get(y) || []).join('/')}`).join(' '));
 
     const tbl = await j('/api/score-range/table?provinceId=13&year=2026&type=' + encodeURIComponent('物理类'));
     const hit140 = (tbl.rows || []).find((r) => r[0] === 140);
@@ -300,7 +301,9 @@ async function startServer() {
       && tbl.rows.every((r, i, a) => i === 0 || a[i - 1][0] > r[0]),
     `count=${tbl.count} total=${tbl.total} full=${tbl.full}`);
     const noTable = await j('/api/score-range/table?provinceId=13&year=2026&type=' + encodeURIComponent('历史类'));
-    check('2026 历史类无数据返回暂无数据', noTable.ok === false && /暂无数据/.test(noTable.message || ''), noTable.message);
+    check('2026 历史类已补齐可查（官方 532 行）',
+      noTable.ok === true && noTable.count === 532 && noTable.total === 231476,
+      `ok=${noTable.ok} count=${noTable.count} total=${noTable.total}`);
 
     const srRank = await j('/api/score-range/rank?provinceId=13&year=2026&type=' + encodeURIComponent('物理类') + '&score=140');
     check('查位次 140 → cum350991/seg13/exact:true',
@@ -309,11 +312,13 @@ async function startServer() {
     const rkEdge = await j('/api/score-range/rank?provinceId=13&year=2026&type=' + encodeURIComponent('物理类') + '&score=999');
     check('越界分数 exact:false 且取边界 cum', rkEdge.ok && rkEdge.exact === false && Number.isFinite(rkEdge.cum));
     const rkNone = await j('/api/score-range/rank?provinceId=13&year=2026&type=' + encodeURIComponent('历史类') + '&score=140');
-    check('无表查位次返回暂无数据', rkNone.ok === false, rkNone.message);
+    check('2026 历史类位次可查（已补齐）',
+      rkNone.ok === true && rkNone.exact === true && rkNone.cum === 231476,
+      `ok=${rkNone.ok} cum=${rkNone.cum} exact=${rkNone.exact}`);
 
     const colleges = await j('/api/colleges/admitted?provinceId=13&page=1&size=30');
-    check('院校列表 total≈2542 且校名非空',
-      colleges.ok && colleges.total > 2400 && colleges.total < 2700
+    check('院校列表 total 合理且校名非空（精确对齐后约 2400）',
+      colleges.ok && colleges.total > 2000 && colleges.total < 3000
       && colleges.items.length > 0 && colleges.items.every((x) => !!x.name),
     `total=${colleges.total} first=${colleges.items?.[0]?.name}`);
     const collegesQ = await j('/api/colleges/admitted?provinceId=13&q=' + encodeURIComponent('师范') + '&size=30');

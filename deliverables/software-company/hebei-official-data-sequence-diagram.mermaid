@@ -1,0 +1,50 @@
+sequenceDiagram
+    participant Eng as 工程师/导入脚本
+    participant Bak as Backup
+    participant Ledger as Ledger(幂等)
+    participant Tx as TransactionGuard
+    participant Norm as NormMapper+MatchKey
+    participant Dict as DictPatch
+    participant DB as gaokao.db
+    participant Audit as verify.py
+
+    Eng->>Bak: verify_hash(备份 .db/.db.gz)
+    Bak-->>Eng: ok
+    Eng->>Ledger: already_applied(csv_sha256)?
+    alt 已应用
+        Ledger-->>Eng: true (幂等短路, 跳过)
+    else 未应用
+        Eng->>Tx: BEGIN IMMEDIATE
+        Eng->>DB: 六表 DELETE year<2023 (plan_info 保留)
+        Eng->>DB: 质量表 DELETE year<2023
+        Eng->>DB: 扫描 index/ 河北历史记录
+        Note over Eng,DB: 投档校正 (只改 min)
+        Eng->>Norm: 读 CSV 归一化 + 构造匹配键
+        Norm-->>Eng: keys[(y,c,校,专业)]
+        Eng->>Dict: 补 2026 新增 58 校/41 专业
+        Dict-->>DB: INSERT dict(sid/mid)
+        loop 每个匹配键
+            Eng->>DB: 查库内同键行
+            alt 命中
+                Eng->>DB: UPDATE min (rnk/ctrl/b/grp 原值不动)
+            else only_ref
+                Eng->>DB: INSERT 新行 (rnk=NULL, ctrl=NULL)
+            end
+        end
+        Note over Eng,DB: only_proj 行保留原位
+        Eng->>DB: 重建 score_range [score,cum,seg]
+        Eng->>DB: 边界分取舍 (删 only_proj/补 only_ref)
+        Eng->>Eng: audit_monotonic (cum 单调+分段自洽)
+        Eng->>DB: 重建 field_stats/coverage_cell/manifests/meta
+        Eng->>DB: DELETE sqlite_stat1; ANALYZE
+        Eng->>DB: PRAGMA integrity_check
+        alt 校验失败
+            Eng->>Tx: ROLLBACK
+            Tx-->>Eng: 回到事务起点
+        else 全部通过
+            Eng->>Tx: COMMIT
+            Eng->>Ledger: mark_applied(csv_sha256)
+        end
+    end
+    Eng->>Audit: 全量对账 + 回归 R1-R6
+    Audit-->>Eng: 报告 (库内分数=官方分数)

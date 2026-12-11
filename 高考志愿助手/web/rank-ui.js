@@ -130,7 +130,7 @@
           ${r.full ? '<span class="tag tpub">分段完整</span>' : '<span class="tag">存在缺分段（未做补值）</span>'}
         </div>
         <div class="tablewrap rank-table" style="max-height:600px;overflow-y:auto;margin-top:10px"><table>
-          <thead><tr><th>分数</th><th>本段人数</th><th>累计人数（位次）</th></tr></thead>
+          <thead><tr><th>分数</th><th class="num">本段人数</th><th class="num">累计人数（位次）</th></tr></thead>
           <tbody>${rows || '<tr><td colspan="3">暂无数据</td></tr>'}</tbody>
         </table></div>
       </div>`;

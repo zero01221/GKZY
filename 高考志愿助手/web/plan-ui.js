@@ -100,7 +100,7 @@ function renderPlan() {
     <div class="tablewrap"><table class="plan-table">
       <thead><tr>
         <th style="width:44px">序</th><th style="width:52px">档</th><th>院校</th><th>专业组</th>
-        <th>推荐专业</th><th>选科要求</th><th>概率</th><th>三年位次</th><th style="width:76px">调整</th>
+        <th>推荐专业</th><th>选科要求</th><th class="num">概率</th><th>三年位次</th><th style="width:76px">调整</th>
       </tr></thead>
       <tbody>${PLAN.slots.map((s, i) => planRow(s, i)).join('')}</tbody>
     </table></div>

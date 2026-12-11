@@ -91,7 +91,7 @@
       </div>
       <div class="card">
         ${STATE.items.length ? `<div class="tablewrap"><table>
-          <thead><tr><th>草稿名称</th><th>条数</th><th>最近保存</th><th>来源</th><th>操作</th></tr></thead>
+          <thead><tr><th>草稿名称</th><th class="num">条数</th><th>最近保存</th><th>来源</th><th>操作</th></tr></thead>
           <tbody>${rows}</tbody></table></div>`
           : dEmpty('📝', '还没有草稿，点「新建草稿」或从填报历史记录导入')}
       </div>`;
